@@ -1,6 +1,6 @@
 {
   "name": "claude-code-mods",
-  "description": "Mods for Claude Code: Dokploy deploy status bar, G-Brain tasks pane, RAM usage, Git worktree overview, OMS fix-loop pane",
+  "description": "Mods for Claude Code: Dokploy deploy status bar, RAM usage",
   "owner": {
     "name": "Nam"
   },
@@ -10,20 +10,8 @@
       "source": "./dokploy-statusbar"
     },
     {
-      "name": "todos",
-      "source": "./todos"
-    },
-    {
       "name": "ram",
       "source": "./ram"
-    },
-    {
-      "name": "worktrees",
-      "source": "./worktrees"
-    },
-    {
-      "name": "fehler-loop",
-      "source": "./fehler-loop"
     }
   ]
 }

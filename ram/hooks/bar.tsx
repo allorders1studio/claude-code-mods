@@ -3,7 +3,7 @@ import type { EngineInterface, RenderElement } from 'claude-code'
 type Tree = { props?: { key?: string }; children?: Tree[] }
 type UI = ReturnType<EngineInterface['ui']['resolve']>
 
-// Gemeinsame Leiste über dem Eingabefeld, byte-gleich in dokploy-statusbar, todos und ram (Plugins sind getrennt).
+// Gemeinsame Leiste über dem Eingabefeld, byte-gleich in dokploy-statusbar und ram (Plugins sind getrennt).
 // `AbovePrompt` ist eine Instanz, die Hooks nesten (erster = äußerster) und deren `next(e)` den Baum der inneren liefert.
 // Jeder Mod liest daher den Baum der inneren, hängt seinen Eintrag unter einem Schlüssel ein und baut die Leiste neu;
 // links/rechts und Reihenfolge ergeben sich aus dem Schlüssel (Sortierung), nicht aus der Plugin-Reihenfolge.
