@@ -1,6 +1,6 @@
 {
   "name": "claude-code-mods",
-  "description": "Mods for Claude Code: Dokploy deploy status bar, RAM usage",
+  "description": "Mods for Claude Code: Dokploy deploy status bar with RAM usage",
   "owner": {
     "name": "Nam"
   },
@@ -8,10 +8,6 @@
     {
       "name": "dokploy-statusbar",
       "source": "./dokploy-statusbar"
-    },
-    {
-      "name": "ram",
-      "source": "./ram"
     }
   ]
 }

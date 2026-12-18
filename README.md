@@ -1,13 +1,8 @@
 # claude-code-mods
 
-Two [Claude Code](https://claude.com/claude-code) mods (plugins that change the interface itself): a deploy status bar and a RAM indicator. Both draw into one shared bar above the input field.
+A [Claude Code](https://claude.com/claude-code) mod (a plugin that changes the interface itself): one bar above the input field with the Dokploy deploy status of the current repo and the used memory.
 
-The UI texts of all mods are in German.
-
-| Mod | What it shows | Works for you if |
-| :-- | :-- | :-- |
-| [`dokploy-statusbar`](#dokploy-statusbar) | Last Dokploy deploy per app | you deploy with Dokploy and have the private `dokploy` CLI |
-| [`ram`](#ram) | Used memory in the bar | you use macOS |
+The UI texts are in German.
 
 ## Installation
 
@@ -16,14 +11,14 @@ claude plugin marketplace add allorders1studio/claude-code-mods
 claude plugin install dokploy-statusbar@claude-code-mods
 ```
 
-Replace `dokploy-statusbar` with `ram` as needed, then run `/reload-plugins` inside Claude Code.
+Then run `/reload-plugins` inside Claude Code.
 
 ## dokploy-statusbar
 
-A bar above the input field with the last [Dokploy](https://dokploy.com) deploy of every app belonging to the current repo.
+One line above the input field: the last [Dokploy](https://dokploy.com) deploy of every app belonging to the current repo on the left, the used memory on the right.
 
 ```
- ● api-app  ● web-app  ● worker running 1:20  ● docs ausstehend          23:20
+ ● api-app  ● web-app  ● worker running 1:20  ● docs ausstehend      RAM 66%
  > _
 ```
 
@@ -33,7 +28,7 @@ A bar above the input field with the last [Dokploy](https://dokploy.com) deploy 
 - "ausstehend" (pending): a commit since the deployed one touched the service's watch paths
 - `running m:ss` while a build is in progress
 - After `git push`, polls every 5 s for 2 minutes instead of every 30 s
-- Toast when a deploy finishes; the last fetch time is shown faintly at the far right of the shared bar (see below)
+- Toast when a deploy finishes
 
 Command: `/deploys` (refresh now).
 
@@ -49,26 +44,17 @@ Per panel, the mod runs `dokploy-panel <panel> exec node hooks/discover.cjs`. Th
 
 Every 30 s `hooks/poll.cjs` runs per panel (one process for all services of that panel) and returns the newest deployment of each service (status, commit subject, creation time, deployment id). The "Log" button reads that deployment's build log with `dokploy-panel <panel> deployment read-logs`.
 
-## ram
+### RAM
 
-Used memory in the bar, polled every 10 seconds from `memory_pressure -Q` (macOS only): `RAM 66%` is 100 minus the "free percentage". Grey below 80 %, yellow from 80 %, red from 90 %. Where the command is missing or fails, the entry is left out without a message.
+Used memory, polled every 10 seconds from `memory_pressure -Q` (macOS only): `RAM 66%` is 100 minus the "free percentage". Grey below 80 %, yellow from 80 %, red from 90 %. Where the command is missing or fails, the entry is left out without a message. Without Dokploy services only `RAM` appears.
 
-## The shared bar
-
-`dokploy-statusbar` and `ram` draw into the same band above the input field, which only one hook can fill. Each mod reads the tree of the hooks inside it (`next(e)`), adds its entry under a sorted key and rebuilds the bar, so the layout does not depend on plugin order. Apps on the left, the rest on the right, separated by ` · `, the Dokploy fetch time last:
-
-```
- ● api-app  ● web-app  ● worker running 1:20            RAM 66% · 23:20
- > _
-```
-
-Without Dokploy only `RAM` appears. `hooks/bar.tsx` is the same file in both mods.
+Both live in one mod because Claude Code gives every plugin its own row in the band above the prompt.
 
 ## Structure
 
 ```
 .claude-plugin/marketplace.json   marketplace "claude-code-mods"
-<plugin>/
+dokploy-statusbar/
   .claude-plugin/plugin.json      manifest (name, version)
   hooks/register.tsx              the mod: panes, bands, commands, atoms
   hooks/*.ts                      pure logic (parsing, scanning) plus tests

@@ -2,19 +2,20 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Deploy, Target } from '../types'
-import { addToBar } from './bar'
+import { parsePressure, ramColor } from './ram'
 import { clock, deployedCommit, elapsed, pathspecs, linkOf, parseLatest, parsePoll, parseWhen, tailLog, targetsFor } from './parse'
 import type { PollEntry } from './parse'
 
 const PANEL = '/opt/homebrew/bin/dokploy-panel'
 const NODE = '/opt/homebrew/bin/node'
 const deploys = atom({ plugin: 'dokploy-statusbar', key: 'deploys' } as const, [])
-const checkedAt = atom({ plugin: 'dokploy-statusbar', key: 'checkedAt' } as const, '')
 const services = atom({ plugin: 'dokploy-statusbar', key: 'services' } as const, [])
 // Sekundentakt nur für die laufende Zeit; ohne Atom würde die Leiste zwischen zwei Polls stehen.
 const now = atom({ plugin: 'dokploy-statusbar', key: 'now' } as const, 0)
+const ram = atom({ plugin: 'dokploy-statusbar', key: 'ram' } as const, null)
 
-const COLOR: Record<string, string> = { done: 'green', error: 'red', running: 'yellow', idle: 'gray' }
+// Hex statt Farbnamen: „yellow“ zeichnet die Desktop-App orange, die Namen insgesamt matt.
+const COLOR: Record<string, string> = { done: '#30d158', error: '#ff453a', running: '#ffd60a', idle: 'gray' }
 const SLOW = 30000
 const FAST = 5000
 const FAST_FOR = 120000
@@ -117,9 +118,18 @@ async function poll($: EngineInterface) {
       if (old && old.status === 'running' && d.status !== 'running') void $.ui.toast(`${d.app}: Deploy ${d.status}`)
     }
     await update($, deploys, () => next)
-    await update($, checkedAt, () => new Date().toLocaleTimeString('de-DE'))
   } finally {
     polling = false
+  }
+}
+
+// Fehler (kein macOS, Befehl fehlt) lassen den RAM-Eintrag verschwinden, ohne Toast: die Leiste soll nie nerven.
+async function pollRam($: EngineInterface) {
+  try {
+    const r = await $.process.run(['/usr/bin/memory_pressure', '-Q'], { timeoutMs: 5000 })
+    await update($, ram, () => (r.exitCode === 0 ? parsePressure(r.stdout) : null))
+  } catch {
+    await update($, ram, () => null)
   }
 }
 
@@ -142,6 +152,8 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'deploys', description: 'Deploy-Status des Projekts sofort neu abfragen' })
     void discover($).then(() => poll($))
+    void pollRam($)
+    $.clock.every(10000, () => void pollRam($))
     // Ein Sekundentakt für alles: Poll (30 s, nach Push 5 s), Discovery (10 min), laufende Zeit.
     // shortcut: in Projekten ohne Zuordnung kostet ein Poll nur `git remote`, bei Bedarf Takt je Aufgabe trennen.
     $.clock.every(1000, async () => {
@@ -170,29 +182,28 @@ export const register: Register = on => {
     return { text: n ? 'Deploy-Status aktualisiert.' : 'Für dieses Projekt gibt es keine Dokploy-Dienste.' }
   })
 
+  // Eine Zeile: Apps links, RAM rechts. Die Oberfläche gibt jedem Plugin eine eigene Zeile, daher beides in einem Mod.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const inner = await next(e)
     const list = await read($, deploys)
-    if (e.props.hasSurvey || list.length === 0) return inner
-    const ui = $.ui.resolve(e)
-    const { Box, Button, Link, Text } = ui
-    const at = await read($, checkedAt)
+    const pct = await read($, ram)
+    if (e.props.hasSurvey || (list.length === 0 && pct === null)) return next(e)
+    const { Box, Button, Link, Text } = $.ui.resolve(e)
     const tick = await read($, now)
-    const apps = (
-      <Box gap={1}>
-        {list.map(d => (
-          <Box key={`app:${d.panel}/${d.app}`}>
-            <Text color={d.pending ? 'gray' : (COLOR[d.status] ?? 'magenta')}>● </Text>
-            <Link href={linkOf(d)}>{d.app}</Link>
-            {d.status === 'error' && <Button key={`log:${d.panel}/${d.app}`} plain label=" Log" onPress={() => showLog($, d)} />}
-            {/* „done“ sagt schon der grüne Punkt; Status und Zeit nur, wenn etwas anderes los ist */}
-            <Text dimColor>{d.error ? ' Fehler beim Abruf' : d.pending ? ' ausstehend' : d.status !== 'done' ? ` ${d.status} ${runTime(d, tick)}` : ''}</Text>
-          </Box>
-        ))}
+    return (
+      <Box key="bar" justifyContent="space-between">
+        <Box gap={1}>
+          {list.map(d => (
+            <Box key={`app:${d.panel}/${d.app}`}>
+              <Text color={d.pending ? 'gray' : (COLOR[d.status] ?? 'magenta')}>● </Text>
+              <Link href={linkOf(d)}>{d.app}</Link>
+              {d.status === 'error' && <Button key={`log:${d.panel}/${d.app}`} plain label=" Log" onPress={() => showLog($, d)} />}
+              {/* „done“ sagt schon der grüne Punkt; Status und Zeit nur, wenn etwas anderes los ist */}
+              <Text dimColor>{d.error ? ' Fehler beim Abruf' : d.pending ? ' ausstehend' : d.status !== 'done' ? ` ${d.status} ${runTime(d, tick)}` : ''}</Text>
+            </Box>
+          ))}
+        </Box>
+        {pct !== null && <Text color={ramColor(pct)}>RAM {pct}%</Text>}
       </Box>
     )
-    // Abrufzeit ganz rechts (Schlüssel „9“) und nur als Randnotiz; eine Schriftgröße kennt die Oberfläche nicht, daher nur blasser
-    const withApps = addToBar(ui, inner, 'left', '1-dokploy', apps)
-    return addToBar(ui, withApps, 'right', '9-zeit', <Text color="subtle">{at.slice(0, 5)}</Text>)
   })
 }

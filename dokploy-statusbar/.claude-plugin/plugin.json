@@ -1,7 +1,7 @@
 {
   "name": "dokploy-statusbar",
-  "version": "0.5.3",
-  "description": "Dokploy-Deploy-Status des aktuellen Repos als Leiste über dem Eingabefeld",
+  "version": "0.6.0",
+  "description": "Dokploy-Deploy-Status des aktuellen Repos und belegter Arbeitsspeicher als Leiste über dem Eingabefeld",
   "types": "./types/index.d.ts",
   "author": {
     "name": "Nam"

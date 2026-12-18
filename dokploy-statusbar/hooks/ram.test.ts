@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { parsePressure, ramColor } from './parse'
+import { parsePressure, ramColor } from './ram'
 
 test('liest den belegten Anteil aus memory_pressure -Q', () => {
   const out = 'The system has 17179869184 (1048576 pages with a page size of 16384).\nSystem-wide memory free percentage: 34%\n'
